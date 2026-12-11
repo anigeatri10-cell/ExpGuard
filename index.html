@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ExpGuard - Sistem Pemantauan EXP Stok Barang</title>
+    <!-- Memuat Tailwind CSS untuk styling modern dan responsif -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Memuat Google Fonts: Inter & JetBrains Mono untuk estetika Linear-Style -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Memuat Lucide Icons untuk ikon antarmuka -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-indigo-500/30 selection:text-indigo-200 relative overflow-x-hidden">
+
+    <!-- Efek Ambient Radial Glow yang lembut -->
+    <div class="pointer-events-none fixed inset-0 overflow-hidden z-0">
+        <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[850px] h-[380px] bg-indigo-500/20 blur-[130px] rounded-full"></div>
+        <div class="absolute bottom-0 right-0 w-[550px] h-[320px] bg-sky-500/15 blur-[120px] rounded-full"></div>
+    </div>
+
+    <!-- Header / Navbar Tactical (Slate Dim Tone) -->
+    <header class="bg-slate-800/80 backdrop-blur-xl border-b border-slate-700/80 sticky top-0 z-20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row justify-between items-center gap-3">
+            <div class="flex items-center space-x-3.5">
+                <div class="relative flex items-center justify-center w-9 h-9 rounded-lg bg-gradient-to-b from-indigo-500/30 to-indigo-500/10 border border-indigo-400/40 shadow-[0_0_15px_rgba(99,102,241,0.25)]">
+                    <i data-lucide="radar" class="w-5 h-5 text-indigo-300"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base font-semibold tracking-tight text-white">ExpGuard</h1>
+                        <span class="text-[10px] font-mono uppercase tracking-widest px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">OS v2.4</span>
+                    </div>
+                    <p class="text-xs text-slate-400">Sistem Pemantauan Stok & Kedaluwarsa Barang</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2.5 text-xs font-mono bg-slate-900/70 px-3 py-1.5 rounded-lg border border-slate-700 text-slate-300">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>
+                <span id="currentDateDisplay">MEMUAT TANGGAL...</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="relative z-10 flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Kotak Notifikasi / Pesan Sistem (Pengganti alert()) -->
+        <div id="notificationBanner" class="hidden rounded-xl p-3.5 backdrop-blur-md border transition-all duration-300 flex items-start justify-between" role="alert">
+            <div class="flex items-center space-x-3">
+                <i id="notificationIcon" data-lucide="info" class="w-4 h-4 flex-shrink-0"></i>
+                <div>
+                    <h4 id="notificationTitle" class="font-semibold text-xs tracking-wide uppercase">Judul Notifikasi</h4>
+                    <p id="notificationMessage" class="text-xs mt-0.5 opacity-95">Pesan detail notifikasi.</p>
+                </div>
+            </div>
+            <button onclick="closeNotification()" class="text-current opacity-70 hover:opacity-100 p-1 rounded-lg transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <!-- Ringkasan Statistik Stok (Linear Metrics Grid - Dim Slate) -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <!-- Total Jenis Barang -->
+            <div class="bg-slate-800/85 backdrop-blur-md p-4 rounded-xl border border-slate-700/80 hover:border-slate-600 transition-all flex items-center justify-between group shadow-sm">
+                <div>
+                    <p class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Total SKU Aktif</p>
+                    <p id="statTotalItems" class="text-2xl font-semibold font-mono text-white mt-1 tracking-tight">0</p>
+                </div>
+                <div class="p-2.5 bg-indigo-500/15 text-indigo-300 rounded-lg border border-indigo-400/30 transition">
+                    <i data-lucide="layers" class="w-5 h-5"></i>
+                </div>
+            </div>
+
+            <!-- Sudah Kedaluwarsa -->
+            <div class="bg-slate-800/85 backdrop-blur-md p-4 rounded-xl border border-rose-500/30 hover:border-rose-400/50 transition-all flex items-center justify-between group shadow-sm">
+                <div>
+                    <p class="text-[11px] font-mono uppercase tracking-wider text-rose-300">Sudah Kedaluwarsa</p>
+                    <p id="statExpiredItems" class="text-2xl font-semibold font-mono text-rose-400 mt-1 tracking-tight">0</p>
+                </div>
+                <div class="p-2.5 bg-rose-500/15 text-rose-300 rounded-lg border border-rose-400/30 transition">
+                    <i data-lucide="shield-alert" class="w-5 h-5"></i>
+                </div>
+            </div>
+
+            <!-- Hampir EXP -->
+            <div class="bg-slate-800/85 backdrop-blur-md p-4 rounded-xl border border-amber-500/30 hover:border-amber-400/50 transition-all flex items-center justify-between group shadow-sm">
+                <div>
+                    <p class="text-[11px] font-mono uppercase tracking-wider text-amber-300">Hampir EXP (&le; 30 Hari)</p>
+                    <p id="statWarningItems" class="text-2xl font-semibold font-mono text-amber-400 mt-1 tracking-tight">0</p>
+                </div>
+                <div class="p-2.5 bg-amber-500/15 text-amber-300 rounded-lg border border-amber-400/30 transition">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+            </div>
+
+            <!-- Stok Aman -->
+            <div class="bg-slate-800/85 backdrop-blur-md p-4 rounded-xl border border-emerald-500/30 hover:border-emerald-400/50 transition-all flex items-center justify-between group shadow-sm">
+                <div>
+                    <p class="text-[11px] font-mono uppercase tracking-wider text-emerald-300">Stok Aman (&gt; 30 Hari)</p>
+                    <p id="statSafeItems" class="text-2xl font-semibold font-mono text-emerald-400 mt-1 tracking-tight">0</p>
+                </div>
+                <div class="p-2.5 bg-emerald-500/15 text-emerald-300 rounded-lg border border-emerald-400/30 transition">
+                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- Grid Utama: Form Input & Tabel Data -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            
+            <!-- Kolom Kiri: Form Tambah Stok Barang -->
+            <section class="lg:col-span-4 bg-slate-800/85 backdrop-blur-md p-5 rounded-xl border border-slate-700/80 shadow-lg">
+                <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-700/80">
+                    <div class="flex items-center space-x-2">
+                        <i data-lucide="terminal-square" class="w-4 h-4 text-indigo-400"></i>
+                        <h2 class="text-sm font-semibold text-white tracking-tight">Tambah Data Barang</h2>
+                    </div>
+                    <span class="text-[10px] font-mono text-indigo-300 bg-indigo-500/15 px-2 py-0.5 rounded border border-indigo-400/30">VALIDASI REGEX</span>
+                </div>
+
+                <form id="stockForm" onsubmit="handleFormSubmit(event)" class="space-y-4" novalidate>
+                    <!-- Kode SKU (Validasi Regex) -->
+                    <div>
+                        <label for="itemSku" class="block text-xs font-medium text-slate-200 mb-1.5">
+                            Kode SKU Barang <span class="text-rose-400">*</span>
+                        </label>
+                        <input type="text" id="itemSku" placeholder="BRG-1001" 
+                            class="w-full px-3 py-2 text-xs font-mono bg-slate-900/90 text-white placeholder-slate-500 border border-slate-600/80 rounded-lg focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400/50 transition uppercase">
+                        <p class="text-[11px] font-mono text-slate-400 mt-1">Pola: ^[A-Z]{3}-\d{4}$ (cth: MKN-2024)</p>
+                    </div>
+
+                    <!-- Nama Barang (Validasi Regex) -->
+                    <div>
+                        <label for="itemName" class="block text-xs font-medium text-slate-200 mb-1.5">
+                            Nama Produk <span class="text-rose-400">*</span>
+                        </label>
+                        <input type="text" id="itemName" placeholder="Susu UHT Cokelat 1L" 
+                            class="w-full px-3 py-2 text-xs bg-slate-900/90 text-white placeholder-slate-500 border border-slate-600/80 rounded-lg focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400/50 transition">
+                        <p class="text-[11px] text-slate-400 mt-1">Alfanumerik & spasi (3 - 40 karakter)</p>
+                    </div>
+
+                    <!-- Jumlah Stok (Validasi Regex) -->
+                    <div>
+                        <label for="itemQuantity" class="block text-xs font-medium text-slate-200 mb-1.5">
+                            Jumlah Stok <span class="text-rose-400">*</span>
+                        </label>
+                        <input type="text" id="itemQuantity" placeholder="25" 
+                            class="w-full px-3 py-2 text-xs font-mono bg-slate-900/90 text-white placeholder-slate-500 border border-slate-600/80 rounded-lg focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400/50 transition">
+                        <p class="text-[11px] text-slate-400 mt-1">Bilangan bulat positif (1 - 9999)</p>
+                    </div>
+
+                    <!-- Tanggal Kedaluwarsa (Validasi Regex) -->
+                    <div>
+                        <label for="itemExpDate" class="block text-xs font-medium text-slate-200 mb-1.5">
+                            Tanggal Kedaluwarsa (EXP) <span class="text-rose-400">*</span>
+                        </label>
+                        <input type="text" id="itemExpDate" placeholder="2026-12-25" 
+                            class="w-full px-3 py-2 text-xs font-mono bg-slate-900/90 text-white placeholder-slate-500 border border-slate-600/80 rounded-lg focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400/50 transition">
+                        <p class="text-[11px] font-mono text-slate-400 mt-1">Format: YYYY-MM-DD</p>
+                    </div>
+
+                    <div class="pt-2 flex gap-2">
+                        <button type="submit" 
+                            class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs py-2.5 px-4 rounded-lg shadow-[0_0_20px_rgba(99,102,241,0.35)] border border-indigo-400/40 transition flex items-center justify-center space-x-2">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>Simpan Stok</span>
+                        </button>
+                        <button type="button" onclick="resetFormInputs()" 
+                            class="bg-slate-700/70 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-600 font-medium text-xs py-2.5 px-3 rounded-lg transition" title="Atur Ulang Input">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Kolom Kanan: Daftar Stok & Kontrol Bubble Sort -->
+            <section class="lg:col-span-8 bg-slate-800/85 backdrop-blur-md rounded-xl border border-slate-700/80 shadow-lg overflow-hidden">
+                <!-- Header Tabel & Kontrol Urutkan -->
+                <div class="p-4 sm:p-5 border-b border-slate-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-sm font-semibold text-white flex items-center gap-2 tracking-tight">
+                            <i data-lucide="cpu" class="w-4 h-4 text-indigo-400"></i>
+                            <span>Daftar Pemantauan Stok</span>
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Urutkan prioritas masa kedaluwarsa menggunakan algoritma <span class="text-slate-200 font-mono">Bubble Sort</span>.</p>
+                    </div>
+
+                    <!-- Kontrol Bubble Sort -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="executeBubbleSortByExp('asc')" 
+                            class="bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-400/40 text-xs font-medium px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 shadow-sm">
+                            <i data-lucide="arrow-up-narrow-wide" class="w-3.5 h-3.5 text-indigo-300"></i>
+                            <span>EXP Terdekat</span>
+                        </button>
+                        <button onclick="executeBubbleSortByExp('desc')" 
+                            class="bg-slate-700/70 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-medium px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+                            <i data-lucide="arrow-down-wide-narrow" class="w-3.5 h-3.5 text-slate-300"></i>
+                            <span>EXP Terlama</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Filter Pencarian Cepat -->
+                <div class="px-4 sm:px-5 py-2.5 bg-slate-900/40 border-b border-slate-700/80 flex flex-col sm:flex-row gap-3 justify-between items-center">
+                    <div class="relative w-full sm:w-64">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5"></i>
+                        <input type="text" id="searchInput" onkeyup="renderStockTable()" placeholder="Cari kode SKU atau produk..." 
+                            class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-900 text-slate-100 placeholder-slate-500 border border-slate-600/80 rounded-lg focus:outline-none focus:border-indigo-400 transition">
+                    </div>
+                    <div id="sortStatusBadge" class="text-[11px] font-mono text-slate-300 bg-slate-900/70 px-2.5 py-1 rounded-md border border-slate-700">
+                        URUTAN: DEFAULT (INPUT AWAL)
+                    </div>
+                </div>
+
+                <!-- Tabel Responsif -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-900/50 text-slate-400 text-[10px] font-mono uppercase tracking-wider border-b border-slate-700/80">
+                                <th class="py-3 px-4 font-medium">Kode SKU</th>
+                                <th class="py-3 px-4 font-medium">Nama Produk</th>
+                                <th class="py-3 px-4 font-medium text-center">Stok</th>
+                                <th class="py-3 px-4 font-medium">Tanggal EXP</th>
+                                <th class="py-3 px-4 font-medium">Status Masa Simpan</th>
+                                <th class="py-3 px-4 font-medium text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stockTableBody" class="divide-y divide-slate-700/60 text-xs">
+                            <!-- Baris data akan dirender melalui JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- State Kosong -->
+                <div id="emptyStateContainer" class="hidden py-12 px-4 text-center">
+                    <div class="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-slate-900/80 border border-slate-700 text-slate-400 mb-3">
+                        <i data-lucide="database-zap" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="text-xs font-semibold text-slate-200 uppercase tracking-wider">Data Barang Tidak Ditemukan</h3>
+                    <p class="text-xs text-slate-400 mt-1">Tambahkan data barang baru melalui formulir di samping atau ubah kata kunci pencarian.</p>
+                </div>
+            </section>
+        </div>
+
+        <!-- Panel Log Eksekusi Bubble Sort & Sistem -->
+        <section class="bg-slate-900/90 border border-slate-700/80 rounded-xl p-4 shadow-inner">
+            <div class="flex items-center justify-between mb-2.5 pb-2 border-b border-slate-800">
+                <div class="flex items-center space-x-2">
+                    <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+                    <h3 class="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-200">Konsol Log Sistem & Eksekusi Algoritma</h3>
+                </div>
+                <button onclick="clearSystemLog()" class="text-[11px] font-mono text-slate-400 hover:text-white transition">Bersihkan Log</button>
+            </div>
+            <div id="systemLogOutput" class="font-mono text-[11px] leading-relaxed space-y-1 max-h-32 overflow-y-auto text-slate-300">
+                <p class="text-slate-400">[SISTEM] Sistem pemantauan kedaluwarsa siap digunakan.</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="relative z-10 border-t border-slate-800 py-4 mt-8 bg-slate-900/80 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-2 text-[11px] font-mono text-slate-400">
+            <span>&copy; 2026 EXPGUARD ADMIN TOKO</span>
+            <span>ARSITEKTUR: FUNGSI MODULAR // VALIDASI REGEX // TRY-CATCH // BUBBLE SORT</span>
+        </div>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- KODE JAVASCRIPT MODULAR DENGAN DOKUMENTASI & STANDAR PENAMAAN         -->
+    <!-- ===================================================================== -->
+    <script>
+        /**
+         * ====================================================================
+         * 1. DEKLARASI VARIABEL GLOBAL & STATE APLIKASI
+         * Penamaan variabel mengikuti standar camelCase yang deskriptif.
+         * ====================================================================
+         */
+        let stockInventoryList = [
+            {
+                skuCode: "MKN-1001",
+                productName: "Susu UHT Full Cream 1L",
+                stockQuantity: 42,
+                expiryDate: getRelativeDateString(5) // Hampir EXP (5 hari lagi)
+            },
+            {
+                skuCode: "MNM-2045",
+                productName: "Jus Jeruk Kemasan Botol",
+                stockQuantity: 18,
+                expiryDate: getRelativeDateString(-3) // Sudah EXP (3 hari lalu)
+            },
+            {
+                skuCode: "BMB-3012",
+                productName: "Saus Sambal Ekstra Pedas",
+                stockQuantity: 65,
+                expiryDate: getRelativeDateString(120) // Aman (120 hari lagi)
+            },
+            {
+                skuCode: "MKN-1088",
+                productName: "Roti Tawar Gandum Kupas",
+                stockQuantity: 12,
+                expiryDate: getRelativeDateString(2) // Hampir EXP (2 hari lagi)
+            },
+            {
+                skuCode: "SNC-4010",
+                productName: "Keripik Kentang Rasa Rumput Laut",
+                stockQuantity: 50,
+                expiryDate: getRelativeDateString(45) // Aman (45 hari lagi)
+            }
+        ];
+
+        /**
+         * ====================================================================
+         * 2. FUNGSI UTILITAS TANGGAL & LOGGING
+         * ====================================================================
+         */
+
+        /**
+         * Menghasilkan string tanggal (YYYY-MM-DD) relatif terhadap hari ini.
+         * Digunakan untuk membuat data awal yang selalu relevan.
+         * 
+         * @param {number} daysOffset - Jumlah hari ditambah/dikurang dari hari ini.
+         * @returns {string} Tanggal dalam format YYYY-MM-DD.
+         */
+        function getRelativeDateString(daysOffset) {
+            const targetDate = new Date();
+            targetDate.setDate(targetDate.getDate() + daysOffset);
+            const year = targetDate.getFullYear();
+            const month = String(targetDate.getMonth() + 1).padStart(2, '0');
+            const day = String(targetDate.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        /**
+         * Menghitung selisih hari antara tanggal kedaluwarsa barang dengan tanggal hari ini.
+         * 
+         * @param {string} expiryDateString - Tanggal EXP format YYYY-MM-DD.
+         * @returns {number} Sisa hari (negatif jika sudah lewat).
+         */
+        function calculateDaysRemaining(expiryDateString) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const expiryDate = new Date(expiryDateString);
+            expiryDate.setHours(0, 0, 0, 0);
+
+            const millisecondsPerDay = 1000 * 60 * 60 * 24;
+            return Math.round((expiryDate - today) / millisecondsPerDay);
+        }
+
+        /**
+         * Mencatat aktivitas sistem ke panel terminal log di bagian bawah UI.
+         * 
+         * @param {string} category - Kategori log (INFO, REGEX, SORT, ERROR).
+         * @param {string} message - Pesan log yang akan ditampilkan.
+         */
+        function appendSystemLog(category, message) {
+            const logContainer = document.getElementById("systemLogOutput");
+            const timestamp = new Date().toLocaleTimeString('id-ID');
+            const logEntry = document.createElement("p");
+
+            let colorClass = "text-slate-300";
+            if (category === "ERROR") colorClass = "text-rose-400";
+            if (category === "SORT") colorClass = "text-indigo-300";
+            if (category === "REGEX") colorClass = "text-emerald-400";
+
+            logEntry.className = colorClass;
+            logEntry.textContent = `[${timestamp}] [${category}] ${message}`;
+            logContainer.prepend(logEntry);
+        }
+
+        /**
+         * Membersihkan seluruh catatan pada panel log sistem.
+         */
+        function clearSystemLog() {
+            const logContainer = document.getElementById("systemLogOutput");
+            logContainer.innerHTML = `<p class="text-slate-400">[SISTEM] Riwayat log konsol telah dibersihkan.</p>`;
+        }
+
+        /**
+         * ====================================================================
+         * 3. FITUR UTAMA: VALIDASI INPUT MENGGUNAKAN REGEX
+         * ====================================================================
+         */
+
+        /**
+         * Memvalidasi seluruh input formulir barang menggunakan pola Regular Expression (Regex).
+         * Jika ditemukan ketidaksesuaian, fungsi akan melempar Error (throw new Error)
+         * untuk ditangkap oleh blok Try-Catch.
+         * 
+         * @param {string} skuCode - Kode SKU barang.
+         * @param {string} productName - Nama produk.
+         * @param {string} quantityStr - Jumlah stok dalam bentuk string.
+         * @param {string} expiryDate - Tanggal kedaluwarsa.
+         * @throws {Error} Melempar pesan kesalahan validasi spesifik.
+         * @returns {boolean} Mengembalikan true jika semua validasi Regex lulus.
+         */
+        function validateStockInputWithRegex(skuCode, productName, quantityStr, expiryDate) {
+            // 1. Regex SKU: Wajib 3 huruf kapital, tanda strip (-), dan 4 digit angka (Contoh: MKN-1001)
+            const skuRegexPattern = /^[A-Z]{3}-\d{4}$/;
+            if (!skuRegexPattern.test(skuCode)) {
+                throw new Error("Format Kode SKU ditolak! Gunakan pola 3 huruf kapital, tanda hubung, dan 4 angka (Contoh: BRG-1024).");
+            }
+
+            // 2. Regex Nama Produk: Huruf, angka, spasi, titik, atau strip, panjang 3-40 karakter
+            const productNameRegexPattern = /^[a-zA-Z0-9\s\.\-]{3,40}$/;
+            if (!productNameRegexPattern.test(productName)) {
+                throw new Error("Nama Produk ditolak! Gunakan 3 hingga 40 karakter alfanumerik tanpa simbol khusus.");
+            }
+
+            // 3. Regex Jumlah Stok: Angka bulat positif 1 sampai 9999 (tidak boleh diawali angka 0)
+            const quantityRegexPattern = /^[1-9]\d{0,3}$/;
+            if (!quantityRegexPattern.test(quantityStr)) {
+                throw new Error("Jumlah Stok ditolak! Masukkan bilangan bulat positif antara 1 hingga 9999.");
+            }
+
+            // 4. Regex Tanggal EXP: Format YYYY-MM-DD (Tahun 2020-2099, Bulan 01-12, Hari 01-31)
+            const dateRegexPattern = /^(20[2-9]\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+            if (!dateRegexPattern.test(expiryDate)) {
+                throw new Error("Format Tanggal EXP ditolak! Wajib menggunakan format YYYY-MM-DD (Contoh: 2026-12-31).");
+            }
+
+            // Validasi kalender aktual (mencegah tanggal tidak valid seperti 2026-02-30)
+            const parsedDate = new Date(expiryDate);
+            const [year, month, day] = expiryDate.split('-').map(Number);
+            if (
+                parsedDate.getFullYear() !== year ||
+                parsedDate.getMonth() + 1 !== month ||
+                parsedDate.getDate() !== day
+            ) {
+                throw new Error(`Tanggal kalender '${expiryDate}' tidak valid atau tidak ada dalam kalender.`);
+            }
+
+            appendSystemLog("REGEX", `Validasi pola Regex berhasil untuk kode SKU: ${skuCode}`);
+            return true;
+        }
+
+        /**
+         * ====================================================================
+         * 4. FITUR UTAMA: PENANGANAN FORM & TRY-EXCEPTION (TRY-CATCH)
+         * ====================================================================
+         */
+
+        /**
+         * Menangani proses pengiriman formulir tambah barang.
+         * Menggunakan blok try-catch untuk menangkap kesalahan validasi Regex
+         * maupun duplikasi SKU tanpa membuat aplikasi crash.
+         * 
+         * @param {Event} event - Event submit dari elemen form.
+         */
+        function handleFormSubmit(event) {
+            event.preventDefault();
+
+            // Mengambil nilai dari input DOM
+            const rawSku = document.getElementById("itemSku").value.trim().toUpperCase();
+            const rawName = document.getElementById("itemName").value.trim();
+            const rawQuantity = document.getElementById("itemQuantity").value.trim();
+            const rawExpDate = document.getElementById("itemExpDate").value.trim();
+
+            try {
+                // Langkah 1: Jalankan validasi Regex (akan melempar Exception jika gagal)
+                validateStockInputWithRegex(rawSku, rawName, rawQuantity, rawExpDate);
+
+                // Langkah 2: Cek apakah Kode SKU sudah terdaftar di inventaris
+                const isDuplicateSku = stockInventoryList.some(item => item.skuCode === rawSku);
+                if (isDuplicateSku) {
+                    throw new Error(`Konflik SKU: Kode '${rawSku}' sudah terdaftar dalam sistem.`);
+                }
+
+                // Langkah 3: Buat objek barang baru dan simpan ke array
+                const newStockItem = {
+                    skuCode: rawSku,
+                    productName: rawName,
+                    stockQuantity: parseInt(rawQuantity, 10),
+                    expiryDate: rawExpDate
+                };
+
+                stockInventoryList.push(newStockItem);
+
+                // Langkah 4: Perbarui tampilan UI & beri notifikasi sukses
+                resetFormInputs();
+                renderStockTable();
+                updateDashboardStatistics();
+
+                showNotification(
+                    "success",
+                    "Data Barang Tersimpan",
+                    `Produk "${newStockItem.productName}" (${newStockItem.skuCode}) berhasil ditambahkan ke daftar pemantauan.`
+                );
+                appendSystemLog("INFO", `Menambahkan barang baru: ${newStockItem.skuCode} (${newStockItem.productName})`);
+
+            } catch (error) {
+                // Menangkap semua exception dari proses validasi maupun logika bisnis
+                showNotification("error", "Kesalahan Input (Exception)", error.message);
+                appendSystemLog("ERROR", error.message);
+            }
+        }
+
+        /**
+         * ====================================================================
+         * 5. FITUR UTAMA: ALGORITMA BUBBLE SORT
+         * ====================================================================
+         */
+
+        /**
+         * Mengurutkan daftar barang (stockInventoryList) berdasarkan sisa hari menuju kedaluwarsa
+         * menggunakan algoritma Bubble Sort secara manual (in-place comparison & swapping).
+         * 
+         * @param {string} sortOrder - Arah pengurutan: 'asc' (terdekat ke terlama) atau 'desc' (terlama ke terdekat).
+         */
+        function executeBubbleSortByExp(sortOrder = 'asc') {
+            try {
+                const totalItems = stockInventoryList.length;
+
+                if (totalItems <= 1) {
+                    showNotification("info", "Pengurutan Dibatalkan", "Minimal diperlukan 2 data barang untuk menjalankan Bubble Sort.");
+                    return;
+                }
+
+                let swapCount = 0;
+
+                // Implementasi inti algoritma Bubble Sort
+                for (let outerIndex = 0; outerIndex < totalItems - 1; outerIndex++) {
+                    let isSwappedInPass = false;
+
+                    for (let innerIndex = 0; innerIndex < totalItems - outerIndex - 1; innerIndex++) {
+                        const currentItemDays = calculateDaysRemaining(stockInventoryList[innerIndex].expiryDate);
+                        const nextItemDays = calculateDaysRemaining(stockInventoryList[innerIndex + 1].expiryDate);
+
+                        // Menentukan kondisi pertukaran elemen berdasarkan arah pengurutan
+                        const shouldSwap = sortOrder === 'asc'
+                            ? currentItemDays > nextItemDays
+                            : currentItemDays < nextItemDays;
+
+                        if (shouldSwap) {
+                            // Proses pertukaran posisi elemen (Swap)
+                            const temporaryItem = stockInventoryList[innerIndex];
+                            stockInventoryList[innerIndex] = stockInventoryList[innerIndex + 1];
+                            stockInventoryList[innerIndex + 1] = temporaryItem;
+
+                            isSwappedInPass = true;
+                            swapCount++;
+                        }
+                    }
+
+                    // Optimasi: Jika tidak ada pertukaran pada iterasi ini, array sudah terurut
+                    if (!isSwappedInPass) {
+                        break;
+                    }
+                }
+
+                // Perbarui badge status urutan dan render ulang tabel
+                const sortBadge = document.getElementById("sortStatusBadge");
+                const orderCode = sortOrder === 'asc' ? "BUBBLE SORT (TERDEKAT)" : "BUBBLE SORT (TERLAMA)";
+                const orderLabel = sortOrder === 'asc' ? "EXP Terdekat → Terlama" : "EXP Terlama → Terdekat";
+                sortBadge.textContent = `URUTAN: ${orderCode}`;
+
+                renderStockTable();
+
+                const logMessage = `Bubble Sort (${orderLabel}) selesai dalam ${swapCount} kali pertukaran elemen.`;
+                appendSystemLog("SORT", logMessage);
+                showNotification("success", "Pengurutan Berhasil", logMessage);
+
+            } catch (error) {
+                showNotification("error", "Kesalahan Pengurutan", "Terjadi kegagalan saat menjalankan algoritma Bubble Sort.");
+                appendSystemLog("ERROR", `Kesalahan Bubble Sort: ${error.message}`);
+            }
+        }
+
+        /**
+         * ====================================================================
+         * 6. FUNGSI MANAJEMEN DATA & RENDERING ANTARMUKA (UI)
+         * ====================================================================
+         */
+
+        /**
+         * Menghapus item barang dari daftar berdasarkan Kode SKU.
+         * 
+         * @param {string} targetSku - Kode SKU barang yang akan dihapus.
+         */
+        function deleteStockItemBySku(targetSku) {
+            try {
+                const initialLength = stockInventoryList.length;
+                stockInventoryList = stockInventoryList.filter(item => item.skuCode !== targetSku);
+
+                if (stockInventoryList.length === initialLength) {
+                    throw new Error(`Barang dengan kode SKU ${targetSku} tidak ditemukan di dalam daftar.`);
+                }
+
+                renderStockTable();
+                updateDashboardStatistics();
+                showNotification("info", "Data Dihapus", `Data stok SKU ${targetSku} telah dihapus dari sistem.`);
+                appendSystemLog("INFO", `Menghapus data barang dengan SKU: ${targetSku}`);
+            } catch (error) {
+                showNotification("error", "Kesalahan Penghapusan", error.message);
+                appendSystemLog("ERROR", error.message);
+            }
+        }
+
+        /**
+         * Menentukan label badge status dan warna Slate Dim Mode berdasarkan sisa hari kedaluwarsa.
+         * 
+         * @param {number} daysRemaining - Sisa hari menuju tanggal EXP.
+         * @returns {Object} Objek berisi teks status, kelas CSS badge, dan baris.
+         */
+        function getExpiryStatusMetadata(daysRemaining) {
+            if (daysRemaining < 0) {
+                return {
+                    label: `KEDALUWARSA (${Math.abs(daysRemaining)} hari lalu)`,
+                    badgeClass: "bg-rose-500/15 text-rose-300 border-rose-400/35",
+                    dotClass: "bg-rose-400",
+                    rowClass: "bg-rose-950/25 hover:bg-rose-950/40"
+                };
+            } else if (daysRemaining === 0) {
+                return {
+                    label: "KEDALUWARSA HARI INI",
+                    badgeClass: "bg-rose-500/25 text-rose-200 border-rose-400/50 font-semibold",
+                    dotClass: "bg-rose-400 animate-ping",
+                    rowClass: "bg-rose-950/30 hover:bg-rose-950/45"
+                };
+            } else if (daysRemaining <= 30) {
+                return {
+                    label: `HAMPIR EXP (${daysRemaining} hari lagi)`,
+                    badgeClass: "bg-amber-500/15 text-amber-300 border-amber-400/35",
+                    dotClass: "bg-amber-400",
+                    rowClass: "bg-amber-950/20 hover:bg-amber-950/35"
+                };
+            } else {
+                return {
+                    label: `AMAN (${daysRemaining} hari lagi)`,
+                    badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-400/35",
+                    dotClass: "bg-emerald-400",
+                    rowClass: "hover:bg-slate-700/40"
+                };
+            }
+        }
+
+        /**
+         * Merender seluruh data barang ke dalam tabel HTML dengan dukungan filter pencarian.
+         */
+        function renderStockTable() {
+            const tableBody = document.getElementById("stockTableBody");
+            const emptyState = document.getElementById("emptyStateContainer");
+            const searchKeyword = document.getElementById("searchInput").value.trim().toLowerCase();
+
+            // Filter data berdasarkan kata kunci pencarian (SKU atau Nama Produk)
+            const filteredList = stockInventoryList.filter(item =>
+                item.skuCode.toLowerCase().includes(searchKeyword) ||
+                item.productName.toLowerCase().includes(searchKeyword)
+            );
+
+            tableBody.innerHTML = "";
+
+            if (filteredList.length === 0) {
+                emptyState.classList.remove("hidden");
+                return;
+            }
+
+            emptyState.classList.add("hidden");
+
+            filteredList.forEach(item => {
+                const daysRemaining = calculateDaysRemaining(item.expiryDate);
+                const statusMeta = getExpiryStatusMetadata(daysRemaining);
+
+                const rowElement = document.createElement("tr");
+                rowElement.className = `transition-colors ${statusMeta.rowClass}`;
+
+                rowElement.innerHTML = `
+                    <td class="py-3 px-4 font-mono text-xs font-medium text-indigo-300">${item.skuCode}</td>
+                    <td class="py-3 px-4 font-medium text-slate-100">${item.productName}</td>
+                    <td class="py-3 px-4 text-center">
+                        <span class="inline-block font-mono bg-slate-900/80 text-slate-200 text-[11px] px-2 py-0.5 rounded border border-slate-700">
+                            ${item.stockQuantity}
+                        </span>
+                    </td>
+                    <td class="py-3 px-4 font-mono text-xs text-slate-300">${item.expiryDate}</td>
+                    <td class="py-3 px-4">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md font-mono text-[11px] border ${statusMeta.badgeClass}">
+                            <span class="w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}"></span>
+                            ${statusMeta.label}
+                        </span>
+                    </td>
+                    <td class="py-3 px-4 text-right">
+                        <button onclick="deleteStockItemBySku('${item.skuCode}')" 
+                            class="text-slate-400 hover:text-rose-300 p-1.5 rounded-md hover:bg-rose-500/15 transition" 
+                            title="Hapus Barang">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </td>
+                `;
+
+                tableBody.appendChild(rowElement);
+            });
+
+            // Inisialisasi ulang ikon Lucide untuk elemen dinamis yang baru dirender
+            lucide.createIcons();
+        }
+
+        /**
+         * Memperbarui kartu ringkasan statistik di bagian atas halaman.
+         */
+        function updateDashboardStatistics() {
+            let expiredCount = 0;
+            let warningCount = 0;
+            let safeCount = 0;
+
+            stockInventoryList.forEach(item => {
+                const daysRemaining = calculateDaysRemaining(item.expiryDate);
+                if (daysRemaining <= 0) {
+                    expiredCount++;
+                } else if (daysRemaining <= 30) {
+                    warningCount++;
+                } else {
+                    safeCount++;
+                }
+            });
+
+            document.getElementById("statTotalItems").textContent = stockInventoryList.length;
+            document.getElementById("statExpiredItems").textContent = expiredCount;
+            document.getElementById("statWarningItems").textContent = warningCount;
+            document.getElementById("statSafeItems").textContent = safeCount;
+        }
+
+        /**
+         * Menampilkan banner notifikasi kustom pada UI (menggantikan alert bawaan browser).
+         * 
+         * @param {string} type - Jenis notifikasi ('success', 'error', 'info').
+         * @param {string} title - Judul notifikasi.
+         * @param {string} message - Isi pesan detail.
+         */
+        function showNotification(type, title, message) {
+            const banner = document.getElementById("notificationBanner");
+            const titleEl = document.getElementById("notificationTitle");
+            const msgEl = document.getElementById("notificationMessage");
+            const iconEl = document.getElementById("notificationIcon");
+
+            banner.className = "rounded-xl p-3.5 backdrop-blur-md border transition-all duration-300 flex items-start justify-between";
+
+            if (type === "error") {
+                banner.classList.add("bg-rose-950/80", "border-rose-400/40", "text-rose-200", "shadow-md");
+                iconEl.setAttribute("data-lucide", "alert-octagon");
+            } else if (type === "success") {
+                banner.classList.add("bg-emerald-950/80", "border-emerald-400/40", "text-emerald-200", "shadow-md");
+                iconEl.setAttribute("data-lucide", "check-circle-2");
+            } else {
+                banner.classList.add("bg-indigo-950/80", "border-indigo-400/40", "text-indigo-200", "shadow-md");
+                iconEl.setAttribute("data-lucide", "terminal");
+            }
+
+            titleEl.textContent = title;
+            msgEl.textContent = message;
+            banner.classList.remove("hidden");
+            lucide.createIcons();
+        }
+
+        /**
+         * Menyembunyikan banner notifikasi.
+         */
+        function closeNotification() {
+            document.getElementById("notificationBanner").classList.add("hidden");
+        }
+
+        /**
+         * Mengatur ulang seluruh kolom input pada formulir tambah barang.
+         */
+        function resetFormInputs() {
+            document.getElementById("stockForm").reset();
+        }
+
+        /**
+         * ====================================================================
+         * 7. INISIALISASI APLIKASI SAAT HALAMAN DIMUAT
+         * ====================================================================
+         */
+        function initializeApplication() {
+            // Menampilkan tanggal hari ini pada header
+            const dateOptions = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' };
+            document.getElementById("currentDateDisplay").textContent = new Date().toLocaleDateString('id-ID', dateOptions).toUpperCase();
+
+            // Render data awal dan statistik
+            renderStockTable();
+            updateDashboardStatistics();
+            lucide.createIcons();
+        }
+
+        window.addEventListener('DOMContentLoaded', initializeApplication);
+    </script>
+</body>
+</html>
